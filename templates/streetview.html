@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pharmacy Verification — Street View</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f7fafc; font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+    .card { border-radius: 12px; }
+    .map-frame, .street-img { width: 100%; height: 420px; border-radius: 8px; border: 1px solid #e6e9ef; }
+    .status-pill { display:inline-block; padding: .35rem .6rem; border-radius: 999px; font-weight:600; }
+    .legit { background:#10B981; color:white; }
+    .not-legit { background:#EF4444; color:white; }
+    .maybe { background:#F59E0B; color:white; }
+    pre.raw { max-height: 280px; overflow:auto; background:#0f172a; color:#e6eef8; padding:12px; border-radius:8px; }
+    .small-muted { font-size:.92rem; color:#6b7280; }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+      <a class="navbar-brand" href="#">Pharmacy Verification</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <div class="card p-4">
+          <h4 class="mb-3">Check Pharmacy</h4>
+          <div>
+            <div class="mb-3">
+              <label class="form-label">Pharmacy name</label>
+              <input id="pharmacy_name" class="form-control" required placeholder="e.g., City Discount Pharmacy">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">PBM name (optional)</label>
+              <input id="pbm_name" class="form-control" placeholder="e.g., OptumRx">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Pharmacy address (optional, helps matching)</label>
+              <input id="address" class="form-control" placeholder="e.g., 123 Main St, Dallas, TX">
+              <div class="small-muted mt-1">If provided, the address must match the address found on the pharmacy website to proceed with geocoding.</div>
+            </div>
+            <div class="d-grid">
+              <button id="submitBtn" type="button" class="btn btn-primary">Verify Pharmacy</button>
+            </div>
+          </div>
+          <div id="formNote" class="mt-3 small-muted"></div>
+        </div>
+
+        <div id="summaryCard" class="card p-4 mt-4" style="display:none;">
+          <h5>Summary</h5>
+          <div id="summaryBody" class="mt-2"></div>
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <div id="resultCard" class="card p-3" style="display:none;">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <h4 id="resultTitle" class="mb-1">Result</h4>
+              <div class="small-muted">Legitimacy, address match and geocoding results</div>
+            </div>
+            <div id="legitBadge"></div>
+          </div>
+
+          <div id="locationSection" class="mb-4">
+            <h6 class="mb-3">Location Verification</h6>
+
+            <div class="row g-3">
+              <div class="col-12">
+                <div id="streetSection" style="display:none;">
+                  <div class="card">
+                    <div class="card-body p-2">
+                      <h6 class="card-title mb-2">Street View</h6>
+                      <iframe id="streetViewFrame" class="street-img w-100 mb-2" style="height:400px; border:0;" 
+                              frameborder="0" loading="lazy" allowfullscreen></iframe>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12">
+                <div id="mapSection" style="display:none;">
+                  <div class="card">
+                    <div class="card-body p-2">
+                      <h6 class="card-title d-flex justify-content-between align-items-center mb-2">
+                        Google Maps Location
+                        <a id="mapLink" href="#" target="_blank" class="btn btn-sm btn-outline-primary">
+                          Open in Google Maps
+                        </a>
+                      </h6>
+                      <iframe id="mapFrame" class="map-frame w-100" style="height:300px; border:0;" 
+                              frameborder="0" loading="lazy" referrerpolicy="no-referrer-when-downgrade" 
+                              allowfullscreen></iframe>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="pharmacyDetails" class="card mb-4">
+            <div class="card-body">
+              <h6 class="card-title mb-3">Pharmacy Details</h6>
+              
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <div class="small-muted mb-1">Risk Assessment</div>
+                  <div id="riskSummary"></div>
+                </div>
+                
+                <div class="col-md-6">
+                  <div class="small-muted mb-1">Contact Verification</div>
+                  <div id="contactDetails"></div>
+                </div>
+              </div>
+
+              <hr class="my-3">
+              
+              <div class="row g-3">
+                <div class="col-12">
+                  <div class="small-muted mb-1">Address Verification</div>
+                  <div id="addressesFound">
+                    <div id="addressList"></div>
+                  </div>
+                  
+                  <div id="addressMatchSection" class="mt-3" style="display:none;">
+                    <div id="addressMatch"></div>
+                  </div>
+                </div>
+              </div>
+
+              <hr class="my-3">
+
+              <div class="row g-3">
+                <div class="col-12">
+                  <div class="small-muted mb-1">Website Analysis</div>
+                  <div id="websiteDetails"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="details" class="mb-4">
+            <h6 class="mb-3">Detailed Analysis</h6>
+            
+            <div class="card bg-light p-3 mb-3">
+              <div id="addressesFound" class="mb-2">
+                <strong>Addresses found on website:</strong>
+                <div id="addressList" class="mt-2 small-muted"></div>
+              </div>
+              
+              <div id="addressMatchSection" class="mt-3" style="display:none;">
+                <strong>Address Verification:</strong>
+                <div id="addressMatch" class="mt-2 small-muted"></div>
+              </div>
+            </div>
+
+            <h6>Risk & Summary</h6>
+            <div id="riskSummary" class="mb-2"></div>
+          </div>
+
+          <div>
+            <h6>Raw report</h6>
+            <pre id="rawReport" class="raw">{}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8000/api/analyze';
+    const submitBtn = document.getElementById('submitBtn');
+    const formNote = document.getElementById('formNote');
+
+    submitBtn.onclick = async () => {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verifying...';
+      formNote.textContent = '';
+
+      const data = {
+        pharmacy_name: document.getElementById('pharmacy_name').value.trim(),
+        pbm_name: document.getElementById('pbm_name').value.trim() || null,
+        address: document.getElementById('address').value.trim() || null
+      };
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        if (!resp.ok) throw new Error(`Server error ${resp.status}`);
+        renderResult(await resp.json());
+      } catch (err) {
+        formNote.textContent = 'Error: ' + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Verify Pharmacy';
+      }
+    };
+
+    function renderResult(result) {
+      document.getElementById('resultCard').style.display = 'block';
+      document.getElementById('summaryCard').style.display = 'block';
+
+      const anomaly = result.pharmacy_summary?.anomaly_level || 'Unknown';
+      const legitBadge = document.getElementById('legitBadge');
+      legitBadge.innerHTML = `<span class="status-pill ${anomaly === 'Low' ? 'legit' : anomaly === 'Medium' ? 'maybe' : 'not-legit'}">${anomaly === 'Low' ? 'Likely Legitimate' : anomaly === 'Medium' ? 'Unclear / Medium Risk' : 'Likely Fraudulent / High Risk'}</span>`;
+
+      document.getElementById('resultTitle').textContent = result.pharmacy_summary?.name || 'Result';
+
+      // Display all found addresses
+      const foundAddresses = result.validation_checks?.found_addresses || [];
+      const addressList = document.getElementById('addressList');
+      if (foundAddresses.length > 0) {
+        addressList.innerHTML = foundAddresses.map(addr => 
+          `<div class="mb-1">• ${addr}</div>`
+        ).join('');
+      } else {
+        addressList.innerHTML = '<div class="text-danger">No addresses found on the pharmacy website.</div>';
+      }
+
+      // Show address match results if an address was provided
+      const am = result.validation_checks?.address_match || { matched:false, score:0 };
+      const matchSection = document.getElementById('addressMatchSection');
+      const matchDetails = document.getElementById('addressMatch');
+      
+      if (data.address) {  // Only show match section if address was provided
+        matchSection.style.display = 'block';
+        matchDetails.innerHTML = `
+          <div class="mb-2">
+            <div class="mb-1">Provided address: ${data.address}</div>
+            <div class="mb-1">Match found: <strong>${am.matched ? 'Yes' : 'No'}</strong> <span class="small-muted">(score: ${am.score})</span></div>
+            ${am.matched && am.matched_address ? `<div>Matched with: ${am.matched_address}</div>` : ''}
+          </div>
+          ${am.note ? `<div class="alert alert-${am.matched ? 'success' : 'warning'} py-2 px-3 mb-0">${am.note}</div>` : ''}
+        `;
+      } else {
+        matchSection.style.display = 'none';
+      }
+
+      document.getElementById('riskSummary').innerHTML = `<div><strong>Risk score:</strong> ${result.risk_score ?? 'N/A'} <span class="small-muted">(confidence: ${result.confidence_score ?? 'N/A'})</span></div><div class="small-muted mt-2"><strong>Summary:</strong> Anomaly level: ${result.pharmacy_summary?.anomaly_level || 'Unknown'}, score: ${result.pharmacy_summary?.score ?? 'N/A'}</div>`;
+
+      // Handle Street View images and map
+      // Handle location verification section
+      const sv = result.validation_checks?.street_view || {};
+      const geocode = result.validation_checks?.geocode || {};
+      const streetSection = document.getElementById('streetSection');
+      const mapSection = document.getElementById('mapSection');
+      const streetViewFrame = document.getElementById('streetViewFrame');
+      const mapFrame = document.getElementById('mapFrame');
+      const mapLink = document.getElementById('mapLink');
+
+      // Show Street View if available
+      if (sv.status === 'Available' && sv.street_view_embed) {
+        streetSection.style.display = 'block';
+        streetViewFrame.src = sv.street_view_embed;
+      } else {
+        streetSection.style.display = 'none';
+      }
+
+      // Show map in all cases where we have geocoding
+      if (geocode.google_map_embed) {
+        mapSection.style.display = 'block';
+        mapFrame.src = geocode.google_map_embed;
+        mapLink.href = geocode.google_map_url || 
+          `https://www.google.com/maps?q=${geocode.lat},${geocode.lon}`;
+      } else {
+        mapSection.style.display = 'none';
+      }
+      // Update pharmacy details
+      const pages = result.website_analysis_raw?.pages || [];
+      const contacts = {
+        phones: [...new Set(pages.flatMap(p => p.contacts?.phones || []))],
+        emails: [...new Set(pages.flatMap(p => p.contacts?.emails || []))]
+      };
+
+      document.getElementById('contactDetails').innerHTML = `
+        <div class="mb-2">
+          <strong>Phone Numbers:</strong> ${contacts.phones.length ? 
+            contacts.phones.map(p => `<div>• ${p}</div>`).join('') : 
+            '<span class="text-warning">None found</span>'}
+        </div>
+        <div>
+          <strong>Email Addresses:</strong> ${contacts.emails.length ? 
+            contacts.emails.map(e => `<div>• ${e}</div>`).join('') : 
+            '<span class="text-warning">None found</span>'}
+        </div>
+      `;
+
+      document.getElementById('websiteDetails').innerHTML = `
+        <div class="mb-2">
+          <strong>Main Website:</strong> 
+          ${result.pharmacy_main_url ? 
+            `<a href="${result.pharmacy_main_url}" target="_blank">${result.pharmacy_main_url}</a>` : 
+            '<span class="text-warning">Not found</span>'}
+        </div>
+        ${result.pbm_main_url ? `
+        <div>
+          <strong>PBM Website:</strong> 
+          <a href="${result.pbm_main_url}" target="_blank">${result.pbm_main_url}</a>
+        </div>
+        ` : ''}`;
+
+      document.getElementById('rawReport').textContent = JSON.stringify(result, null, 2);
+      window.scrollTo({ top: document.getElementById('resultCard').offsetTop - 20, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Analysis Results{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>Analysis Results for {{ pharmacy_name }}</h2>
+        {% if pbm_name %}
+        <p class="text-muted">PBM: {{ pbm_name }}</p>
+        {% endif %}
+        
+        <!-- Summary Card -->
+        <div class="card result-card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">Summary</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h4>Risk Level: 
+                            <span class="
+                                {% if anomaly_level == 'Low' %}score-high
+                                {% elif anomaly_level == 'Medium' %}score-medium
+                                {% else %}score-low{% endif %}">
+                                {{ anomaly_level }}
+                            </span>
+                        </h4>
+                        <p>Confidence Score: {{ score }}%</p>
+                    </div>
+                    <div class="col-md-6">
+                        {% if result.pharmacy_main_url %}
+                        <p><strong>Website:</strong> <a href="{{ result.pharmacy_main_url }}" target="_blank">{{ result.pharmacy_main_url }}</a></p>
+                        {% endif %}
+                        {% if result.pbm_main_url %}
+                        <p><strong>PBM Website:</strong> <a href="{{ result.pbm_main_url }}" target="_blank">{{ result.pbm_main_url }}</a></p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Section -->
+        {% if has_map %}
+        <div class="card result-card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">Location</h3>
+            </div>
+            <div class="card-body">
+                <div class="map-container">
+                    <iframe
+                        width="100%"
+                        height="100%"
+                        frameborder="0"
+                        style="border:0"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        src="{{ map_url }}"
+                        allowfullscreen>
+                    </iframe>
+                </div>
+                {% if validation_checks.geocode %}
+                <p><strong>Verified Address:</strong> {{ validation_checks.geocode.formatted_address }}</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Validation Checks -->
+        <div class="card result-card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">Validation Results</h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for check, data in validation_checks.items() %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title">{{ check|title }}</h5>
+                                <p class="card-text">
+                                    Status: {{ data.status }}<br>
+                                    {% if data.result %}
+                                    Result: {{ data.result }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Raw Data -->
+        <div class="card result-card">
+            <div class="card-header">
+                <h3 class="card-title mb-0">Detailed Information</h3>
+            </div>
+            <div class="card-body">
+                <pre class="bg-light p-3 rounded"><code>{{ result|tojson(indent=2) }}</code></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="text-center mt-4 mb-4">
+    <a href="/" class="btn btn-primary">Analyze Another Pharmacy</a>
+</div>
+{% endblock %}
